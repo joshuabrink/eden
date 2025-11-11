@@ -94,27 +94,27 @@ const app = new Elysia()
     })
     .group('/empty-test', (g) => g
         .get('/with-maybe-empty', ({ query, headers }) => ({ query, headers }), {
-            query: t.MaybeEmpty(t.Object({ alias: t.String() })),
-            headers: t.MaybeEmpty(t.Object({ username: t.String() }))
+                    query: t.MaybeEmpty(t.Object({ alias: t.String() })),
+                    headers: t.MaybeEmpty(t.Object({ username: t.String() }))
         })
         .get('/with-unknown', ({ query, headers }) => ({ query, headers }), {
-            query: t.Unknown(),
+                    query: t.Unknown(),
             headers: t.Unknown(),
         })
         .get('/with-empty-record', ({ query, headers }) => ({ query, headers }), {
-            query: t.Record(t.String(), t.Never()),
+                    query: t.Record(t.String(), t.Never()),
             headers: t.Record(t.String(), t.Never()),
         })
         .get('/with-empty-obj', ({ query, headers }) => ({ query, headers }), {
-            query: t.Object({}),
+                    query: t.Object({}),
             headers: t.Object({}),
         })
         .get('/with-partial', ({ query, headers }) => ({ query, headers }), {
-            query: t.Partial(t.Object({ alias: t.String() })),
+                    query: t.Partial(t.Object({ alias: t.String() })),
             headers: t.Partial(t.Object({ username: t.String() })),
         })
         .get('/with-optional', ({ query, headers }) => ({ query, headers }), {
-            query: t.Optional(t.Object({ alias: t.String() })),
+                    query: t.Optional(t.Object({ alias: t.String() })),
             headers: t.Optional(t.Object({ username: t.String() })),
         })
         .get('/with-union-undefined', ({ query, headers }) => ({ query, headers }), {
@@ -1061,5 +1061,44 @@ describe('Treaty2 - Using t.File() and t.Files() from server', async () => {
         const { data } = await api({ id: '1' }).get()
 
         expect(data).toBe(1)
+    })
+})
+
+describe('Treaty2 - Trailing slash with nested prefixes', () => {
+    it('should preserve trailing slash when using nested prefixes to avoid hitting dynamic routes', async () => {
+        const app = new Elysia({ prefix: '/api/products' })
+            .use(
+                new Elysia({ prefix: '/categories' })
+                    .get('/', ({ query }) => ({ 
+                        route: 'categories',
+                        query 
+                    }), {
+                        query: t.Object({
+                            offset: t.Optional(t.Number())
+                        })
+                    })
+            )
+            .get('/:id', ({ params }) => ({ 
+                route: 'product-detail',
+                id: params.id 
+            }), {
+                params: t.Object({
+                    id: t.String()
+                })
+            })
+
+        const mockedFetch: any = mock((url: string) => {
+            return new Response(url)
+        })
+
+        const client = treaty<typeof app>('localhost', { fetcher: mockedFetch })
+
+        // This should hit /api/products/categories/ with query params (note trailing slash)
+        // NOT /api/products/:id with query params
+        const { data } = await client.api.products.categories.index.get({
+            query: { offset: 10 }
+        })
+
+        expect(data).toBe('http://localhost/api/products/categories/?offset=10' as any)
     })
 })

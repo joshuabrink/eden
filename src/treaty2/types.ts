@@ -138,7 +138,7 @@ export namespace Treaty {
     type CreateParams<Route extends Record<string, any>> =
         Extract<keyof Route, `:${string}`> extends infer Path extends string
             ? IsNever<Path> extends true
-                ? Prettify<Sign<Route>>
+                ? Prettify<Sign<Route>> & { index: Prettify<Sign<Route>> }
                 : // ! DO NOT USE PRETTIFY ON THIS LINE, OTHERWISE FUNCTION CALLING WILL BE OMITTED
                   (((params: {
                       [param in Path extends `:${infer Param}`
@@ -148,7 +148,7 @@ export namespace Treaty {
                           : never]: string | number
                   }) => Prettify<Sign<Route[Path]>> &
                       CreateParams<Route[Path]>) &
-                      Prettify<Sign<Route>>) &
+                      Prettify<Sign<Route>> & { index: Prettify<Sign<Route>> }) &
                       (Path extends `:${string}?`
                           ? CreateParams<Route[Path]>
                           : {})

@@ -176,7 +176,8 @@ const createProxy = (
             return createProxy(
                 domain,
                 config,
-                param === 'index' ? paths : [...paths, param],
+                // Mark index access by appending empty string to preserve path semantics
+                param === 'index' ? [...paths, ''] : [...paths, param],
                 elysia
             )
         },
@@ -189,7 +190,14 @@ const createProxy = (
             ) {
                 const methodPaths = [...paths]
                 const method = methodPaths.pop()
-                const path = '/' + methodPaths.join('/')
+                // Remove empty string marker if present (indicates .index was used)
+                const isIndexRoute = methodPaths.at(-1) === ''
+                if (isIndexRoute) methodPaths.pop()
+
+                let path = '/' + methodPaths.join('/')
+
+                // Add trailing slash for index routes to avoid matching dynamic routes
+                if (isIndexRoute && path !== '/') path += '/'
 
                 let {
                     fetcher = fetch,
@@ -246,12 +254,12 @@ const createProxy = (
                             domain.startsWith('https://')
                                 ? 'wss://'
                                 : domain.startsWith('http://')
-                                  ? 'ws://'
-                                  : locals.find((v) =>
-                                          (domain as string).includes(v)
-                                      )
-                                    ? 'ws://'
-                                    : 'wss://'
+                                ? 'ws://'
+                                : locals.find((v) =>
+                                      (domain as string).includes(v)
+                                  )
+                                ? 'ws://'
+                                : 'wss://'
                         ) +
                         path +
                         q
@@ -510,7 +518,7 @@ const createProxy = (
                     elysia
                 )
 
-            return createProxy(domain, config, paths)
+            return createProxy(domain, config, paths, elysia)
         }
     }) as any
 
